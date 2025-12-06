@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Order Bot - Dashboard</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Bot de Pedidos WhatsApp</h1>
+            <div class="subtitle">Sistema Automatizado de Gestão de Pedidos</div>
+            <div class="status-bar">
+                <span id="connectionStatus" class="status-badge offline">Desconectado</span>
+                <span id="lastUpdate">Última atualização: Nunca</span>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="bot">Controles do Bot</button>
+            <button class="tab" data-tab="database">Pedidos do Banco</button>
+            <button class="tab" data-tab="user-orders">Pedidos por Usuário</button>
+            <button class="tab" data-tab="clients">Gerenciar Clientes</button>
+            <button class="tab" data-tab="products">Gerenciar Produtos</button>
+            <button class="tab" data-tab="notifications">🔔 Notificações
+                <span id="notificationBadge" class="notification-badge" style="display: none;">0</span>
+            </button>
+        </div>
+
+        <!-- Bot Controls Tab -->
+        <div id="bot" class="tab-content active">
+            <div class="grid-2">
+                <div class="panel">
+                    <h2>🎮 Controles do Bot</h2>
+                    <div class="controls">
+                        <!-- Add folder selection -->
+                        <div class="form-group">
+                            <label for="folderSelect">📁 Selecionar Pasta para Mensagens:</label>
+                            <select id="folderSelect" class="form-control" onchange="updateSelectedFolder(this.value)">
+                                <option value="">-- Selecione uma pasta --</option>
+                                <!-- Folders will be populated by JavaScript -->
+                            </select>
+                            <small id="selectedFolderInfo" style="display: none; color: #27ae60; margin-top: 5px;"></small>
+                        </div>
+                        
+                        <button id="connectBtn" class="btn btn-primary">
+                            📱 Conectar WhatsApp
+                        </button>
+                        <button id="disconnectBtn" class="btn btn-danger" disabled>
+                            🔌 Desconectar
+                        </button>
+                        <button id="sendBulkBtn" class="btn btn-success" disabled onclick="sendBulkMessages()">
+                            📤 Enviar Mensagens em Massa
+                        </button>
+                        <button id="downloadExcelBtn" class="btn btn-info">
+                            📥 Baixar Excel
+                        </button>
+                        <button id="clearDbBtn" class="btn btn-warning">
+                            🗑️ Limpar Banco de Dados
+                        </button>
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-number" id="sessionCount">0</div>
+                            <div class="stat-label">Sessões Ativas</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number" id="messageCount">0</div>
+                            <div class="stat-label">Mensagens Hoje</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2>📱 Autenticação WhatsApp</h2>
+                    <div id="qrContainer" class="qr-container">
+                        <p class="qr-placeholder">Conecte o bot para exibir o QR Code</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>📋 Logs do Sistema</h2>
+                <div id="logs" class="logs"></div>
+            </div>
+        </div>
+
+        <!-- Database Tab -->
+        <div id="database" class="tab-content">
+            <div class="grid-2">
+                <div class="panel">
+                    <h2>📊 Pedidos Totais</h2>
+                    <div class="controls-inline">
+                        <button class="btn btn-sm btn-primary" onclick="refreshOrders()">
+                            🔄 Atualizar
+                        </button>
+                        <button class="btn btn-sm btn-success" id="autoRefreshBtn" onclick="toggleAutoRefresh()">
+                            🔁 Auto: OFF
+                        </button>
+                    </div>
+                    <div id="ordersTable" class="table-container"></div>
+                </div>
+
+                <div class="panel">
+                    <h2>📈 Estatísticas</h2>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-number" id="totalProducts">0</div>
+                            <div class="stat-label">Produtos Diferentes</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number" id="totalQuantity">0</div>
+                            <div class="stat-label">Total de Itens</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- User Orders Tab -->
+        <div id="user-orders" class="tab-content">
+            <div class="panel">
+                <h2>👥 Pedidos por Usuário</h2>
+                <div class="controls-inline">
+                    <button class="btn btn-sm btn-primary" onclick="refreshUserOrders()">
+                        🔄 Atualizar
+                    </button>
+                    <button class="btn btn-sm btn-success" id="autoRefreshUserBtn" onclick="toggleAutoRefreshUser()">
+                        🔁 Auto: OFF
+                    </button>
+                    <button class="btn btn-sm btn-warning" onclick="clearUserOrders()">
+                        🗑️ Limpar Todos
+                    </button>
+                </div>
+                <div id="userOrdersContainer"></div>
+            </div>
+
+            <div class="panel">
+                <h2>➕ Adicionar Pedido Manual</h2>
+                <form id="manualOrderForm" class="form">
+                    <div class="form-group">
+                        <label>Telefone:</label>
+                        <input type="text" id="manualPhone" placeholder="+55 85 99999-9999" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Nome:</label>
+                        <input type="text" id="manualName" placeholder="Nome do cliente" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo de Pedido:</label>
+                        <select id="manualOrderType">
+                            <option value="normal">Normal</option>
+                            <option value="quilo">Quilo</option>
+                            <option value="dosado">Dosado</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Pedido:</label>
+                        <textarea id="manualMessage" placeholder="Ex: 4 mangas e 2 maracujás" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Adicionar Pedido</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Clients Tab -->
+        <div id="clients" class="tab-content">
+            <div class="panel">
+                <h2>👥 Gerenciar Clientes</h2>
+                <!-- <button class="btn btn-primary" onclick="addClient()">➕ Adicionar Cliente</button> -->
+                <div id="clientsList" class="clients-list"></div>
+            </div>
+        </div>
+
+        <!-- Products Tab -->
+        <div id="products" class="tab-content">
+            <div class="panel">
+                <h2>📦 Gerenciar Produtos</h2>
+                <button class="btn btn-primary" onclick="addProduct()">➕ Adicionar Produto</button>
+                <div id="productsList" class="products-list"></div>
+            </div>
+        </div>
+
+        <!-- Notifications Tab -->
+        <div id="notifications" class="tab-content">
+            <div class="panel">
+                <h2>🔔 Notificações Pendentes</h2>
+                <div class="controls-inline">
+                    <button id="clearAllNotificationsBtn" class="btn btn-sm btn-warning">
+                        🗑️ Limpar Todas
+                    </button>
+                </div>
+                <div id="notificationsContainer" class="notifications-container">
+                    <div class="empty-state">Nenhuma notificação</div>
+                </div>
+            </div>
+        </div>        
+    </div>
+    <!-- Custom Modal Dialog System -->
+    <div id="modalOverlay" class="modal-overlay" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modalTitle">Confirmação</h3>
+            </div>
+            <div class="modal-body">
+                <p id="modalMessage">Você tem certeza?</p>
+            </div>
+            <div class="modal-footer">
+                <button id="modalCancelBtn" class="btn btn-sm btn-danger">Cancelar</button>
+                <button id="modalConfirmBtn" class="btn btn-sm btn-success">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+</html>
